@@ -23,6 +23,15 @@ make build     # build the image and install dependencies
 make repl      # start the interactive vending machine
 ```
 
+By default the machine lives in memory and resets when the process stops. To persist state
+across restarts, point it at a SQLite file (the same ports back both stores, so nothing else
+changes):
+
+```bash
+docker compose run --rm app php bin/vending --db=/app/data/vending.sqlite
+# or: VENDING_DB=/app/data/vending.sqlite
+```
+
 Other targets:
 
 ```bash
@@ -97,13 +106,16 @@ anything.
 
 ```
 src/
-  Domain/          business rules: Money, Coin, Product, the VendingMachine aggregate,
-                   the change-making strategy, outputs, repository interfaces
-  Application/     one use case per action
-  Infrastructure/  repository adapters (in-memory, SQLite) + the Unit of Work
-  Console/         the interactive REPL (Symfony Console)
+  Domain/            business rules: Money, Coin, CoinBundle, Escrow, Product, the
+                     VendingMachine aggregate, the change-making strategy, outputs
+    Persistence/     the repository ports and the Unit of Work interface
+  Application/        one use case per action (InsertCoin, ReturnCoins, SelectProduct,
+                     ServiceMachine) plus read queries, each returning an ActionResult
+  Infrastructure/
+    Persistence/     repository adapters: in-memory and SQLite, behind the same ports
+    Console/         the interactive REPL (Symfony Console)
 tests/
-  Unit/            domain, tested without a database
-  Integration/     adapters tested against their store
-  E2e/             the REPL driven end to end
+  Unit/              domain and rendering, tested without a database
+  Integration/       adapters, use cases and the REPL against a real in-memory/SQLite store
+  E2e/               the REPL driven end to end through the Symfony command
 ```

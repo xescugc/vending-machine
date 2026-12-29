@@ -17,8 +17,10 @@ transport (CLI REPL)  ->  application (use cases)  ->  domain  ->  repositories 
 
 - **Domain** is framework-free and holds all the business rules.
 - **Application** exposes one use case per action (`InsertCoin`, `ReturnCoins`,
-  `SelectProduct`, `ServiceMachine`). Each is a thin orchestrator: load → call the
-  domain → save, wrapped in a Unit of Work. It contains **no business rules**.
+  `SelectProduct`, `ServiceMachine`) plus read queries. Each is a thin orchestrator:
+  load → call the domain → save. The cross-entity ones (`SelectProduct`, `ServiceMachine`)
+  run inside a Unit of Work; the single-entity ones (`InsertCoin`, `ReturnCoins`) use a
+  granular repository directly. They hold **no business rules** and return an `ActionResult`.
 - **Infrastructure** provides repository adapters (in-memory for the default/tests,
   SQLite for durable persistence) behind domain-owned interfaces.
 - **Transport** is a single interactive REPL (Symfony Console). It is a thin adapter;
@@ -26,8 +28,8 @@ transport (CLI REPL)  ->  application (use cases)  ->  domain  ->  repositories 
 
 ### Rich domain, not an anemic service
 
-Business rules live **on the entities and the aggregate** (e.g. `VendingMachine::select()`,
-`CoinInventory::makeChange()`, `Money` arithmetic), not in the service layer. The service
+Business rules live **on the entities and the aggregate** (e.g. `VendingMachine::selectProduct()`,
+the `Money` arithmetic, the `BoundedChangeStrategy`), not in the service layer. The service
 only orchestrates. This is deliberate: the problem is almost entirely rules (very little
 CRUD), the hardest logic (change-making) becomes a pure, mock-free unit, and it keeps the
 invariants in one place where they cannot be bypassed.
@@ -37,7 +39,7 @@ invariants in one place where they cannot be bypassed.
 There is a single **`VendingMachine` aggregate** (the consistency boundary), composed of:
 
 - `ItemInventory` — slots keyed by selector, each holding a `Product` and a count.
-- `CoinInventory` — the change bank (coin → count).
+- `CoinBundle` — the change bank (an immutable coin → count multiset).
 - `Escrow` — the coins the current customer has inserted.
 
 A sale (`SelectProduct`) must atomically check stock, check the inserted amount, absorb
@@ -118,6 +120,11 @@ Following an explicit, uniform error model:
 - A `throw` is reserved for genuinely impossible states (the analogue of a panic). Value
   objects validating external data use static factory methods returning a result rather than
   throwing constructors.
+- The application returns an **`ActionResult`**: business outcomes ride inside a *successful*
+  result as `Output` values (a `Refused` is still "ok"), while a genuine infrastructure
+  failure is caught at the use-case boundary as a `PersistenceException` and turned into a
+  *failed* result. So no exception ever crosses into the transport, which only ever renders a
+  result.
 
 ## 7. SERVICE
 
