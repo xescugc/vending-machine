@@ -18,6 +18,7 @@ use VendingMachine\Domain\Output\RefusalReason;
 use VendingMachine\Domain\Output\Refused;
 use VendingMachine\Domain\Product;
 use VendingMachine\Domain\Selector;
+use VendingMachine\Domain\ServiceProblem;
 use VendingMachine\Domain\VendingMachine;
 use VendingMachine\Domain\VendingMachineId;
 
@@ -174,8 +175,9 @@ final class VendingMachineTest extends TestCase
     {
         $machine = $this->machine(CoinBundle::empty(), water: 0);
 
-        $machine->service([25 => 10], ['WATER' => 8]);
+        $report = $machine->service([25 => 10], ['WATER' => 8]);
 
+        self::assertTrue($report->accepted);
         self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 10])));
         self::assertSame(8, $machine->items()->bySelector(self::sel('WATER'))?->count());
     }
@@ -186,10 +188,51 @@ final class VendingMachineTest extends TestCase
         $machine = $this->machine(CoinBundle::fromCounts([25 => 3]), water: 2, soda: 7);
 
         // Only restock water; the bank and the soda count must be untouched.
-        $machine->service([], ['WATER' => 9]);
+        $report = $machine->service([], ['WATER' => 9]);
 
+        self::assertTrue($report->accepted);
         self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 3])));
         self::assertSame(9, $machine->items()->bySelector(self::sel('WATER'))?->count());
         self::assertSame(7, $machine->items()->bySelector(self::sel('SODA'))?->count());
+    }
+
+    #[Test]
+    public function servicing_an_unknown_product_is_rejected_without_mutation(): void
+    {
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 3]), water: 2);
+
+        $report = $machine->service([25 => 10], ['COLA' => 4]);
+
+        self::assertFalse($report->accepted);
+        self::assertSame(ServiceProblem::UnknownProduct, $report->problem);
+        self::assertSame('COLA', $report->offender);
+        // Nothing applied — not even the valid coin section before the bad item.
+        self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 3])));
+        self::assertSame(2, $machine->items()->bySelector(self::sel('WATER'))?->count());
+    }
+
+    #[Test]
+    public function servicing_an_unaccepted_coin_is_rejected(): void
+    {
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 3]));
+
+        $report = $machine->service([50 => 1], []);
+
+        self::assertFalse($report->accepted);
+        self::assertSame(ServiceProblem::UnacceptedCoin, $report->problem);
+        self::assertSame('50', $report->offender);
+        self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 3])));
+    }
+
+    #[Test]
+    public function servicing_a_negative_count_is_rejected(): void
+    {
+        $machine = $this->machine(CoinBundle::empty(), water: 5);
+
+        $report = $machine->service([], ['WATER' => -1]);
+
+        self::assertFalse($report->accepted);
+        self::assertSame(ServiceProblem::NegativeCount, $report->problem);
+        self::assertSame(5, $machine->items()->bySelector(self::sel('WATER'))?->count());
     }
 }

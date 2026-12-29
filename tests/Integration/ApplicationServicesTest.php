@@ -22,8 +22,10 @@ use VendingMachine\Domain\Output\CoinReturned;
 use VendingMachine\Domain\Output\Dispensed;
 use VendingMachine\Domain\Output\RefusalReason;
 use VendingMachine\Domain\Output\Refused;
+use VendingMachine\Domain\Persistence\VendingMachineRepository;
 use VendingMachine\Domain\Product;
 use VendingMachine\Domain\Selector;
+use VendingMachine\Domain\VendingMachine;
 use VendingMachine\Domain\VendingMachineId;
 use VendingMachine\Infrastructure\Persistence\AssemblingVendingMachineRepository;
 use VendingMachine\Infrastructure\Persistence\InMemory\InMemoryStore;
@@ -133,6 +135,38 @@ final class ApplicationServicesTest extends TestCase
     }
 
     #[Test]
+    public function a_refused_selection_is_not_persisted_but_a_vend_is(): void
+    {
+        // A repository spy that counts writes, wrapping the real assembler.
+        $spy = new class ($this->machines) implements VendingMachineRepository {
+            public int $saves = 0;
+
+            public function __construct(private readonly VendingMachineRepository $inner)
+            {
+            }
+
+            public function get(VendingMachineId $id): VendingMachine
+            {
+                return $this->inner->get($id);
+            }
+
+            public function save(VendingMachine $machine): void
+            {
+                ++$this->saves;
+                $this->inner->save($machine);
+            }
+        };
+        $select = new SelectProduct($spy, $this->store);
+
+        $select->select($this->id, $this->sel('SODA')); // out of stock -> refused
+        self::assertSame(0, $spy->saves, 'A refusal must not write.');
+
+        (new InsertCoin($this->store))->insert($this->id, Coin::C100);
+        $select->select($this->id, $this->sel('WATER')); // vend
+        self::assertSame(1, $spy->saves, 'A successful vend writes exactly once.');
+    }
+
+    #[Test]
     public function servicing_restocks_items_and_sets_coins(): void
     {
         $service = new ServiceMachine($this->machines, $this->store);
@@ -155,5 +189,30 @@ final class ApplicationServicesTest extends TestCase
         self::assertStringContainsString('COLA', (string) $result->error());
         // Nothing applied: the coin section must not have taken effect either.
         self::assertTrue($this->store->getBank($this->id)->equals(CoinBundle::fromCounts([25 => 5, 10 => 5])));
+    }
+
+    #[Test]
+    public function servicing_an_unaccepted_coin_is_rejected_atomically(): void
+    {
+        $service = new ServiceMachine($this->machines, $this->store);
+
+        $result = $service->service($this->id, [50 => 1], ['WATER' => 9]);
+
+        self::assertFalse($result->isOk());
+        self::assertStringContainsString('not an accepted coin', (string) $result->error());
+        // Rejected at the coin section, so the item section never applied.
+        self::assertSame(5, $this->store->getItems($this->id)->bySelector($this->sel('WATER'))?->count());
+    }
+
+    #[Test]
+    public function servicing_a_negative_count_is_rejected_atomically(): void
+    {
+        $service = new ServiceMachine($this->machines, $this->store);
+
+        $result = $service->service($this->id, [], ['WATER' => -3]);
+
+        self::assertFalse($result->isOk());
+        self::assertStringContainsString('cannot be negative', (string) $result->error());
+        self::assertSame(5, $this->store->getItems($this->id)->bySelector($this->sel('WATER'))?->count());
     }
 }

@@ -62,10 +62,6 @@ final class MoneyTest extends TestCase
         $sixtyFive = Money::fromCents(65);
         $oneEuro = Money::fromCents(100);
 
-        self::assertTrue($oneEuro->greaterThanOrEqual($sixtyFive));
-        self::assertTrue($sixtyFive->greaterThanOrEqual($sixtyFive));
-        self::assertFalse($sixtyFive->greaterThanOrEqual($oneEuro));
-
         self::assertTrue($sixtyFive->lessThan($oneEuro));
         self::assertFalse($oneEuro->lessThan($sixtyFive));
     }

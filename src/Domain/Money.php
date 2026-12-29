@@ -50,11 +50,6 @@ final readonly class Money
         return $this->cents === $other->cents;
     }
 
-    public function greaterThanOrEqual(self $other): bool
-    {
-        return $this->cents >= $other->cents;
-    }
-
     public function lessThan(self $other): bool
     {
         return $this->cents < $other->cents;

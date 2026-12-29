@@ -4,16 +4,18 @@ declare(strict_types=1);
 
 namespace VendingMachine\Application;
 
-use VendingMachine\Domain\Coin;
+use LogicException;
 use VendingMachine\Domain\Persistence\PersistenceException;
 use VendingMachine\Domain\Persistence\UnitOfWork;
 use VendingMachine\Domain\Persistence\VendingMachineRepository;
-use VendingMachine\Domain\Selector;
+use VendingMachine\Domain\ServiceProblem;
+use VendingMachine\Domain\ServiceReport;
 use VendingMachine\Domain\VendingMachineId;
 
 /**
- * Operator restock: sets absolute coin and item counts. The whole command is validated
- * against the loaded machine before anything is applied, and runs inside a Unit of Work, so
+ * Operator restock: sets absolute coin and item counts. The validity rules live on the
+ * aggregate, which returns a ServiceReport; this use case only orchestrates (load → call →
+ * save inside a Unit of Work) and renders the report's structured reason into a message, so
  * an unknown product or coin rejects the command atomically with nothing changed.
  */
 final readonly class ServiceMachine
@@ -34,25 +36,11 @@ final readonly class ServiceMachine
             return $this->unitOfWork->transactional(function () use ($id, $coinCounts, $itemCounts): ActionResult {
                 $machine = $this->machines->get($id);
 
-                foreach ($coinCounts as $value => $count) {
-                    if (Coin::tryFrom($value) === null) {
-                        return ActionResult::failed(sprintf('%d is not an accepted coin.', $value));
-                    }
-                    if ($count < 0) {
-                        return ActionResult::failed(sprintf('Coin count for %d cannot be negative.', $value));
-                    }
+                $report = $machine->service($coinCounts, $itemCounts);
+                if (!$report->accepted) {
+                    return ActionResult::failed($this->describe($report));
                 }
 
-                foreach ($itemCounts as $selectorValue => $count) {
-                    if (!$machine->items()->has(Selector::fromString($selectorValue))) {
-                        return ActionResult::failed(sprintf('Unknown product "%s".', $selectorValue));
-                    }
-                    if ($count < 0) {
-                        return ActionResult::failed(sprintf('Item count for "%s" cannot be negative.', $selectorValue));
-                    }
-                }
-
-                $machine->service($coinCounts, $itemCounts);
                 $this->machines->save($machine);
 
                 return ActionResult::ok([]);
@@ -60,5 +48,16 @@ final readonly class ServiceMachine
         } catch (PersistenceException $e) {
             return ActionResult::failed($e->getMessage());
         }
+    }
+
+    private function describe(ServiceReport $report): string
+    {
+        $problem = $report->problem ?? throw new LogicException('A rejected report must carry a problem.');
+
+        return match ($problem) {
+            ServiceProblem::UnknownProduct => sprintf('Unknown product "%s".', $report->offender),
+            ServiceProblem::UnacceptedCoin => sprintf('"%s" is not an accepted coin.', $report->offender),
+            ServiceProblem::NegativeCount => sprintf('Count for "%s" cannot be negative.', $report->offender),
+        };
     }
 }

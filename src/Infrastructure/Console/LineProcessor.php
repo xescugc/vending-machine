@@ -64,6 +64,11 @@ final readonly class LineProcessor
             return $this->actions($line);
         } catch (PersistenceException $e) {
             return LineResult::line('Error: ' . $e->getMessage());
+        } catch (\Throwable $e) {
+            // Last-resort net: the use cases already turn expected failures into values, so
+            // reaching here means an impossible state (a panic). Degrade to an error line and
+            // keep the REPL alive rather than crashing the process.
+            return LineResult::line('Unexpected error: ' . $e->getMessage());
         }
     }
 

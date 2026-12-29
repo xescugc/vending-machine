@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace VendingMachine\Application;
 
+use VendingMachine\Domain\Output\Dispensed;
 use VendingMachine\Domain\Persistence\PersistenceException;
 use VendingMachine\Domain\Persistence\UnitOfWork;
 use VendingMachine\Domain\Persistence\VendingMachineRepository;
@@ -29,7 +30,12 @@ final readonly class SelectProduct
             $outputs = $this->unitOfWork->transactional(function () use ($id, $selector): array {
                 $machine = $this->machines->get($id);
                 $outputs = $machine->selectProduct($selector);
-                $this->machines->save($machine);
+
+                // A refusal never mutates the aggregate, so there is nothing to persist —
+                // only a successful vend writes back.
+                if ($outputs !== [] && $outputs[0] instanceof Dispensed) {
+                    $this->machines->save($machine);
+                }
 
                 return $outputs;
             });

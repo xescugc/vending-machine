@@ -95,18 +95,43 @@ final class VendingMachine
 
     /**
      * Operator restock. Each named coin/item is set to the given absolute count; omitted
-     * entries are left unchanged.
+     * entries are left unchanged. The whole command is validated against the accepted coins
+     * and the catalogue *before* anything is applied, so an unknown coin/product or a
+     * negative count rejects the command with nothing changed — and the aggregate stays safe
+     * to call directly: it reports the problem as a value instead of throwing.
+     *
+     * The in-flight escrow is intentionally left untouched: an operator restock is
+     * independent of any customer transaction.
      *
      * @param array<int, int>    $coinCounts coin value in cents => absolute count
      * @param array<string, int> $itemCounts selector value => absolute count
      */
-    public function service(array $coinCounts, array $itemCounts): void
+    public function service(array $coinCounts, array $itemCounts): ServiceReport
     {
+        foreach ($coinCounts as $value => $count) {
+            if (Coin::tryFrom($value) === null) {
+                return ServiceReport::rejected(ServiceProblem::UnacceptedCoin, (string) $value);
+            }
+            if ($count < 0) {
+                return ServiceReport::rejected(ServiceProblem::NegativeCount, (string) $value);
+            }
+        }
+        foreach ($itemCounts as $selectorValue => $count) {
+            if (trim($selectorValue) === '' || !$this->items->has(Selector::fromString($selectorValue))) {
+                return ServiceReport::rejected(ServiceProblem::UnknownProduct, $selectorValue);
+            }
+            if ($count < 0) {
+                return ServiceReport::rejected(ServiceProblem::NegativeCount, $selectorValue);
+            }
+        }
+
         foreach ($coinCounts as $value => $count) {
             $this->bank = $this->bank->withCount(Coin::from($value), $count);
         }
         foreach ($itemCounts as $selectorValue => $count) {
             $this->items = $this->items->restock(Selector::fromString($selectorValue), $count);
         }
+
+        return ServiceReport::accepted();
     }
 }
