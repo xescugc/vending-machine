@@ -117,6 +117,9 @@ final class VendingMachine
             }
         }
         foreach ($itemCounts as $selectorValue => $count) {
+            // PHP coerces a numeric-string array key (e.g. "8") to int, so normalise back to
+            // string at each iteration boundary — the array<string,int> hint cannot enforce it.
+            $selectorValue = (string) $selectorValue;
             if (trim($selectorValue) === '' || !$this->items->has(Selector::fromString($selectorValue))) {
                 return ServiceReport::rejected(ServiceProblem::UnknownProduct, $selectorValue);
             }
@@ -129,7 +132,7 @@ final class VendingMachine
             $this->bank = $this->bank->withCount(Coin::from($value), $count);
         }
         foreach ($itemCounts as $selectorValue => $count) {
-            $this->items = $this->items->restock(Selector::fromString($selectorValue), $count);
+            $this->items = $this->items->restock(Selector::fromString((string) $selectorValue), $count);
         }
 
         return ServiceReport::accepted();

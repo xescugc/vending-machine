@@ -95,6 +95,14 @@ final class ConsoleReplTest extends TestCase
     }
 
     #[Test]
+    public function service_rejects_a_numeric_selector_cleanly(): void
+    {
+        // A digit-only selector coerces to an int array key; it must be reported as an
+        // unknown product, not crash with a leaked engine error.
+        self::assertSame(['Error: Unknown product "8".'], $this->repl->process('SERVICE items:8=5')->output());
+    }
+
+    #[Test]
     public function the_service_coins_section_sets_the_bank(): void
     {
         // Drain every dispensable coin, then overpaying must fail for lack of change —

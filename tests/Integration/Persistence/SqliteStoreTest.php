@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace VendingMachine\Tests\Integration\Persistence;
 
 use PDO;
+use PDOException;
 use PHPUnit\Framework\Attributes\Test;
 use VendingMachine\Domain\CoinBundle;
 use VendingMachine\Domain\Escrow;
@@ -45,6 +46,26 @@ final class SqliteStoreTest extends PersistenceContractTestCase
             self::assertTrue($second->getBank($id)->equals(CoinBundle::fromCounts([100 => 7])));
         } finally {
             unlink($file);
+        }
+    }
+
+    #[Test]
+    public function a_driver_failure_is_wrapped_as_a_persistence_exception(): void
+    {
+        $pdo = new PDO('sqlite::memory:');
+        $store = new SqliteStore($pdo);
+        $store->migrate();
+        $id = VendingMachineId::fromString('vm');
+        $store->saveBank($id, CoinBundle::fromCounts([25 => 1]));
+
+        // Pull a table out from under the store to force a genuine driver error.
+        $pdo->exec('DROP TABLE bank_coins');
+
+        try {
+            $store->getBank($id);
+            self::fail('Expected a PersistenceException.');
+        } catch (PersistenceException $e) {
+            self::assertInstanceOf(PDOException::class, $e->getPrevious());
         }
     }
 

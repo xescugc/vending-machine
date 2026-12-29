@@ -64,7 +64,7 @@ echo "1, 0.25, 0.25, GET-SODA" | make repl      # -> SODA
 | `RETURN-COIN` | return the coins inserted so far |
 | `SERVICE coins:… items:…` | operator: set the coin bank and/or item counts |
 | `help` / `?` | list commands and the current catalogue |
-| `status` | show the amount inserted so far |
+| `status` | show the inserted balance and current stock |
 | `quit` / `exit` | leave |
 
 ### Products (default catalogue)
