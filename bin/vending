@@ -1,0 +1,16 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Symfony\Component\Console\Application;
+use VendingMachine\Infrastructure\Console\VendingReplCommand;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$command = new VendingReplCommand();
+
+$application = new Application('Vending Machine', '1.0.0');
+$application->add($command);
+$application->setDefaultCommand('run', true);
+$application->run();
