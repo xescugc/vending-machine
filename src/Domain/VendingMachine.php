@@ -21,7 +21,7 @@ final class VendingMachine
         private readonly VendingMachineId $id,
         private ItemInventory $items,
         private CoinBundle $bank,
-        private CoinBundle $escrow,
+        private Escrow $escrow,
         private readonly ChangeStrategy $changeStrategy,
     ) {
     }
@@ -41,7 +41,7 @@ final class VendingMachine
         return $this->bank;
     }
 
-    public function escrow(): CoinBundle
+    public function escrow(): Escrow
     {
         return $this->escrow;
     }
@@ -49,32 +49,6 @@ final class VendingMachine
     public function insertedAmount(): Money
     {
         return $this->escrow->total();
-    }
-
-    /**
-     * @return list<Output>
-     */
-    public function insertCoin(Coin $coin): array
-    {
-        $this->escrow = $this->escrow->add($coin);
-
-        return [];
-    }
-
-    /**
-     * Returns the exact coins held in escrow (a 1.00 included) and empties it.
-     *
-     * @return list<Output>
-     */
-    public function returnCoins(): array
-    {
-        $outputs = [];
-        foreach ($this->escrow->toCoins() as $coin) {
-            $outputs[] = new CoinReturned($coin);
-        }
-        $this->escrow = CoinBundle::empty();
-
-        return $outputs;
     }
 
     /**
@@ -101,7 +75,7 @@ final class VendingMachine
         }
 
         // Inserted coins are absorbed into the pool first, then change is made from it.
-        $pool = $this->bank->addBundle($this->escrow);
+        $pool = $this->bank->addBundle($this->escrow->coins());
         $change = $this->changeStrategy->makeChange($inserted->minus($price), $pool);
         if ($change === null) {
             return [new Refused(RefusalReason::ExactChangeUnavailable)];
@@ -109,7 +83,7 @@ final class VendingMachine
 
         $this->items = $this->items->dispense($selector);
         $this->bank = $pool->withoutBundle($change);
-        $this->escrow = CoinBundle::empty();
+        $this->escrow = Escrow::empty();
 
         $outputs = [new Dispensed($item->product())];
         foreach ($change->toCoins() as $coin) {

@@ -7,8 +7,8 @@ namespace VendingMachine\Tests\Unit\Domain;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use VendingMachine\Domain\Change\BoundedChangeStrategy;
-use VendingMachine\Domain\Coin;
 use VendingMachine\Domain\CoinBundle;
+use VendingMachine\Domain\Escrow;
 use VendingMachine\Domain\Item;
 use VendingMachine\Domain\ItemInventory;
 use VendingMachine\Domain\Money;
@@ -31,7 +31,7 @@ final class VendingMachineTest extends TestCase
     /**
      * Standard catalogue: Water 0.65, Juice 1.00, Soda 1.50.
      */
-    private function machine(CoinBundle $bank, int $water = 5, int $juice = 5, int $soda = 5): VendingMachine
+    private function machine(CoinBundle $bank, ?CoinBundle $escrow = null, int $water = 5, int $juice = 5, int $soda = 5): VendingMachine
     {
         $items = new ItemInventory(
             new Item(new Product('water', 'Water', self::sel('WATER'), Money::fromCents(65)), $water),
@@ -43,7 +43,7 @@ final class VendingMachineTest extends TestCase
             VendingMachineId::fromString('vm-1'),
             $items,
             $bank,
-            CoinBundle::empty(),
+            Escrow::fromBundle($escrow ?? CoinBundle::empty()),
             new BoundedChangeStrategy(),
         );
     }
@@ -64,49 +64,10 @@ final class VendingMachineTest extends TestCase
     }
 
     #[Test]
-    public function inserting_coins_increases_the_inserted_amount(): void
-    {
-        $machine = $this->machine(CoinBundle::empty());
-
-        $machine->insertCoin(Coin::C25);
-        $machine->insertCoin(Coin::C10);
-
-        self::assertTrue($machine->insertedAmount()->equals(Money::fromCents(35)));
-    }
-
-    #[Test]
-    public function returning_coins_gives_back_the_exact_coins_inserted_and_empties_the_escrow(): void
-    {
-        // Specification example 2: 0.10, 0.10, RETURN-COIN -> 0.10, 0.10
-        $machine = $this->machine(CoinBundle::empty());
-        $machine->insertCoin(Coin::C10);
-        $machine->insertCoin(Coin::C10);
-
-        $outputs = $machine->returnCoins();
-
-        self::assertTrue(self::returnedCoins($outputs)->equals(CoinBundle::fromCounts([10 => 2])));
-        self::assertTrue($machine->insertedAmount()->isZero());
-    }
-
-    #[Test]
-    public function a_one_unit_coin_is_returned_verbatim_on_cancel(): void
-    {
-        $machine = $this->machine(CoinBundle::empty());
-        $machine->insertCoin(Coin::C100);
-
-        $outputs = $machine->returnCoins();
-
-        self::assertTrue(self::returnedCoins($outputs)->equals(CoinBundle::fromCounts([100 => 1])));
-    }
-
-    #[Test]
     public function buying_with_exact_change_dispenses_the_item_and_no_change(): void
     {
         // Specification example 1: 1, 0.25, 0.25, GET-SODA -> SODA
-        $machine = $this->machine(CoinBundle::empty());
-        $machine->insertCoin(Coin::C100);
-        $machine->insertCoin(Coin::C25);
-        $machine->insertCoin(Coin::C25);
+        $machine = $this->machine(CoinBundle::empty(), CoinBundle::fromCounts([100 => 1, 25 => 2]));
 
         $outputs = $machine->selectProduct(self::sel('SODA'));
 
@@ -120,8 +81,7 @@ final class VendingMachineTest extends TestCase
     public function buying_with_overpayment_dispenses_the_item_and_returns_change(): void
     {
         // Specification example 3: 1, GET-WATER -> WATER, 0.25, 0.10
-        $machine = $this->machine(CoinBundle::fromCounts([25 => 5, 10 => 5]));
-        $machine->insertCoin(Coin::C100);
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 5, 10 => 5]), CoinBundle::fromCounts([100 => 1]));
 
         $outputs = $machine->selectProduct(self::sel('WATER'));
 
@@ -134,8 +94,7 @@ final class VendingMachineTest extends TestCase
     #[Test]
     public function after_a_sale_the_bank_absorbs_the_payment_and_loses_the_change(): void
     {
-        $machine = $this->machine(CoinBundle::fromCounts([25 => 5, 10 => 5]));
-        $machine->insertCoin(Coin::C100);
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 5, 10 => 5]), CoinBundle::fromCounts([100 => 1]));
 
         $machine->selectProduct(self::sel('WATER'));
 
@@ -154,12 +113,9 @@ final class VendingMachineTest extends TestCase
             VendingMachineId::fromString('vm-1'),
             $items,
             CoinBundle::empty(),
-            CoinBundle::empty(),
+            Escrow::fromBundle(CoinBundle::fromCounts([10 => 10])), // 1.00 in dimes
             new BoundedChangeStrategy(),
         );
-        for ($i = 0; $i < 10; ++$i) {
-            $machine->insertCoin(Coin::C10); // 1.00 in dimes
-        }
 
         $outputs = $machine->selectProduct(self::sel('SNACK'));
 
@@ -170,8 +126,7 @@ final class VendingMachineTest extends TestCase
     #[Test]
     public function selecting_an_empty_slot_is_refused_and_keeps_the_money(): void
     {
-        $machine = $this->machine(CoinBundle::fromCounts([25 => 5, 10 => 5]), water: 0);
-        $machine->insertCoin(Coin::C100);
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 5, 10 => 5]), CoinBundle::fromCounts([100 => 1]), water: 0);
 
         $outputs = $machine->selectProduct(self::sel('WATER'));
 
@@ -182,8 +137,7 @@ final class VendingMachineTest extends TestCase
     #[Test]
     public function selecting_without_enough_money_is_refused_and_keeps_the_money(): void
     {
-        $machine = $this->machine(CoinBundle::fromCounts([25 => 5, 10 => 5]));
-        $machine->insertCoin(Coin::C25);
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 5, 10 => 5]), CoinBundle::fromCounts([25 => 1]));
 
         $outputs = $machine->selectProduct(self::sel('WATER'));
 
@@ -194,8 +148,7 @@ final class VendingMachineTest extends TestCase
     #[Test]
     public function an_unknown_selector_is_refused(): void
     {
-        $machine = $this->machine(CoinBundle::fromCounts([25 => 5]));
-        $machine->insertCoin(Coin::C100);
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 5]), CoinBundle::fromCounts([100 => 1]));
 
         $outputs = $machine->selectProduct(self::sel('COLA'));
 
@@ -206,8 +159,7 @@ final class VendingMachineTest extends TestCase
     public function a_sale_is_refused_when_exact_change_cannot_be_made(): void
     {
         // Needs 0.35 change but the bank (and escrow) can only offer a quarter.
-        $machine = $this->machine(CoinBundle::fromCounts([25 => 1]));
-        $machine->insertCoin(Coin::C100);
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 1]), CoinBundle::fromCounts([100 => 1]));
 
         $outputs = $machine->selectProduct(self::sel('WATER'));
 
@@ -215,5 +167,29 @@ final class VendingMachineTest extends TestCase
         self::assertTrue($machine->insertedAmount()->equals(Money::fromCents(100)));
         self::assertSame(5, $machine->items()->bySelector(self::sel('WATER'))?->count());
         self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 1])));
+    }
+
+    #[Test]
+    public function servicing_sets_the_bank_and_restocks_items(): void
+    {
+        $machine = $this->machine(CoinBundle::empty(), water: 0);
+
+        $machine->service(CoinBundle::fromCounts([25 => 10]), ['WATER' => 8]);
+
+        self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 10])));
+        self::assertSame(8, $machine->items()->bySelector(self::sel('WATER'))?->count());
+    }
+
+    #[Test]
+    public function servicing_leaves_omitted_entries_unchanged(): void
+    {
+        $machine = $this->machine(CoinBundle::fromCounts([25 => 3]), water: 2, soda: 7);
+
+        // Only restock water; the bank and the soda count must be untouched.
+        $machine->service(null, ['WATER' => 9]);
+
+        self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 3])));
+        self::assertSame(9, $machine->items()->bySelector(self::sel('WATER'))?->count());
+        self::assertSame(7, $machine->items()->bySelector(self::sel('SODA'))?->count());
     }
 }
