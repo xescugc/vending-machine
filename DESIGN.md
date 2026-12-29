@@ -125,15 +125,28 @@ Following an explicit, uniform error model:
   failure is caught at the use-case boundary as a `PersistenceException` and turned into a
   *failed* result. So no exception ever crosses into the transport, which only ever renders a
   result.
+- The transport keeps a **top-level catch** as a last-resort net. Because the use cases
+  already convert every expected failure to a value, any throw that reaches it is an
+  impossible state (a panic); it degrades that to an error line so the REPL survives instead
+  of crashing the process.
 
 ## 7. SERVICE
 
 `ServiceMachine` is a privileged use case that **sets** (not increments) the coin bank and
-item counts. It does **not** change prices or the catalogue (not requested; the catalogue
-comes from configuration). Updates are **sparse**: entries you name are set to the given
-value, entries you omit are left unchanged (so an empty SERVICE is a no-op, and you can set
-only coins or only items). An unknown product/coin or a bad count rejects the whole command
-atomically — a half-applied restock is never persisted.
+item counts. It does **not** change prices or the catalogue (not requested; the catalogue is
+defined in the composition root — `MachineFactory` — and seeded at first start, with
+externalising it to a config file left as an extension point). Updates are **sparse**:
+entries you name are set to the given value, entries you omit are left unchanged (so an empty
+SERVICE is a no-op, and you can set only coins or only items).
+
+The **aggregate** owns the validity rules: `VendingMachine::service()` checks the whole
+command against the accepted coins and the catalogue and returns a structured `ServiceReport`
+(accepted, or rejected with a reason + offender) — it never throws for bad operator input, so
+it is safe to call from any transport. An unknown product/coin or a negative count rejects the
+whole command atomically — nothing is applied, so a half-applied restock is never persisted.
+The use case only orchestrates and renders the report's reason into a message. An operator
+restock intentionally **leaves any in-flight escrow untouched**: it is independent of a
+customer's transaction.
 
 ## Rejected alternatives
 

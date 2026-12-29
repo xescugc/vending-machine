@@ -1,7 +1,7 @@
 DC  = docker compose
 RUN = $(DC) run --rm app
 
-.PHONY: help build install test stan cs cs-check check repl shell
+.PHONY: help build install test coverage stan cs cs-check check repl shell
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -15,6 +15,9 @@ install: ## Install Composer dependencies
 
 test: ## Run the full test suite
 	$(RUN) vendor/bin/phpunit
+
+coverage: ## Run the test suite with a text coverage report (pcov)
+	$(RUN) vendor/bin/phpunit --coverage-text
 
 stan: ## Run static analysis (PHPStan, max level)
 	$(RUN) vendor/bin/phpstan analyse

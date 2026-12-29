@@ -93,4 +93,82 @@ final class ConsoleReplTest extends TestCase
         $output = $this->repl->process('SERVICE items:WATER=lots')->output();
         self::assertStringContainsString('non-negative whole number', $output[0]);
     }
+
+    #[Test]
+    public function the_service_coins_section_sets_the_bank(): void
+    {
+        // Drain every dispensable coin, then overpaying must fail for lack of change —
+        // proving the coins: section actually reached and changed the bank.
+        self::assertSame(['OK'], $this->repl->process('SERVICE coins:0.25=0,0.10=0,0.05=0')->output());
+        self::assertSame(['EXACT CHANGE UNAVAILABLE'], $this->repl->process('1, GET-WATER')->output());
+    }
+
+    #[Test]
+    public function service_rejects_an_unaccepted_coin_denomination(): void
+    {
+        $output = $this->repl->process('SERVICE coins:0.30=5')->output();
+        self::assertStringContainsString('not an accepted coin', $output[0]);
+    }
+
+    #[Test]
+    public function returning_a_one_unit_coin_gives_it_back_verbatim(): void
+    {
+        // The 1.00 is never dispensed as change, but RETURN-COIN hands it back exactly.
+        self::assertSame(['1.00'], $this->repl->process('1, RETURN-COIN')->output());
+    }
+
+    #[Test]
+    public function commands_are_case_insensitive(): void
+    {
+        self::assertSame(['INSUFFICIENT FUNDS'], $this->repl->process('get-water')->output());
+    }
+
+    #[Test]
+    public function space_separated_forms_are_accepted(): void
+    {
+        self::assertSame(['WATER, 0.25, 0.10'], $this->repl->process('1, GET WATER')->output());
+    }
+
+    #[Test]
+    public function the_space_form_of_return_coin_is_accepted(): void
+    {
+        self::assertSame(['0.25'], $this->repl->process('0.25, RETURN COIN')->output());
+    }
+
+    #[Test]
+    public function an_empty_selector_is_an_unknown_command(): void
+    {
+        self::assertSame(['Unknown command: GET-'], $this->repl->process('GET-')->output());
+    }
+
+    #[Test]
+    public function an_unknown_service_section_is_rejected(): void
+    {
+        $output = $this->repl->process('SERVICE foo:WATER=1')->output();
+        self::assertStringContainsString('expected "coins:" or "items:"', $output[0]);
+    }
+
+    #[Test]
+    public function a_trailing_comma_and_blank_tokens_are_ignored(): void
+    {
+        self::assertSame([], $this->repl->process('0.25, , ')->output());
+    }
+
+    #[Test]
+    public function a_bare_service_is_a_no_op(): void
+    {
+        self::assertSame(['OK'], $this->repl->process('SERVICE')->output());
+    }
+
+    #[Test]
+    public function returning_with_an_empty_escrow_is_silent(): void
+    {
+        self::assertSame([], $this->repl->process('RETURN-COIN')->output());
+    }
+
+    #[Test]
+    public function exit_also_signals_the_loop_to_stop(): void
+    {
+        self::assertTrue($this->repl->process('exit')->shouldQuit());
+    }
 }

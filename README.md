@@ -36,11 +36,15 @@ Other targets:
 
 ```bash
 make test      # run the test suite (unit / integration / e2e)
+make coverage  # run the suite with a text coverage report (pcov)
 make stan      # static analysis (PHPStan, max level)
 make cs        # fix code style (PHP-CS-Fixer, PSR-12)
 make check     # style + static analysis + tests
 make help      # list all targets
 ```
+
+The same three gates (`cs-check`, `stan`, `test`) run on every push and pull request via
+GitHub Actions (`.github/workflows/ci.yml`).
 
 ## Using the machine
 
