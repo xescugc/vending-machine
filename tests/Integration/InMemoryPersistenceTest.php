@@ -59,12 +59,13 @@ final class InMemoryPersistenceTest extends TestCase
         $repository = $this->repository();
 
         $machine = $repository->get($this->id);
-        $machine->service(CoinBundle::fromCounts([25 => 1]), ['WATER' => 9]);
+        $machine->service([25 => 1], ['WATER' => 9]);
         $repository->save($machine);
 
         $reloaded = $repository->get($this->id);
         self::assertSame(9, $reloaded->items()->bySelector(Selector::fromString('WATER'))?->count());
-        self::assertTrue($reloaded->bank()->equals(CoinBundle::fromCounts([25 => 1])));
+        // Sparse service: quarters set to 1, the dimes (not named) are left unchanged.
+        self::assertTrue($reloaded->bank()->equals(CoinBundle::fromCounts([25 => 1, 10 => 4])));
     }
 
     #[Test]

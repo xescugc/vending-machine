@@ -92,6 +92,18 @@ final class CoinBundleTest extends TestCase
     }
 
     #[Test]
+    public function it_sets_an_absolute_count_for_one_denomination_leaving_others_alone(): void
+    {
+        $bundle = CoinBundle::fromCounts([25 => 3, 10 => 1]);
+
+        $updated = $bundle->withCount(Coin::C25, 5);
+        self::assertSame(5, $updated->count(Coin::C25));
+        self::assertSame(1, $updated->count(Coin::C10));
+
+        self::assertSame(0, $bundle->withCount(Coin::C10, 0)->count(Coin::C10));
+    }
+
+    #[Test]
     public function it_is_immutable_when_adding(): void
     {
         $original = CoinBundle::fromCounts([25 => 1]);

@@ -94,14 +94,16 @@ final class VendingMachine
     }
 
     /**
-     * Operator restock. Sets absolute values; omitted entries are left unchanged.
+     * Operator restock. Each named coin/item is set to the given absolute count; omitted
+     * entries are left unchanged.
      *
+     * @param array<int, int>    $coinCounts coin value in cents => absolute count
      * @param array<string, int> $itemCounts selector value => absolute count
      */
-    public function service(?CoinBundle $bank, array $itemCounts): void
+    public function service(array $coinCounts, array $itemCounts): void
     {
-        if ($bank !== null) {
-            $this->bank = $bank;
+        foreach ($coinCounts as $value => $count) {
+            $this->bank = $this->bank->withCount(Coin::from($value), $count);
         }
         foreach ($itemCounts as $selectorValue => $count) {
             $this->items = $this->items->restock(Selector::fromString($selectorValue), $count);

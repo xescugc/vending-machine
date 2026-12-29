@@ -174,7 +174,7 @@ final class VendingMachineTest extends TestCase
     {
         $machine = $this->machine(CoinBundle::empty(), water: 0);
 
-        $machine->service(CoinBundle::fromCounts([25 => 10]), ['WATER' => 8]);
+        $machine->service([25 => 10], ['WATER' => 8]);
 
         self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 10])));
         self::assertSame(8, $machine->items()->bySelector(self::sel('WATER'))?->count());
@@ -186,7 +186,7 @@ final class VendingMachineTest extends TestCase
         $machine = $this->machine(CoinBundle::fromCounts([25 => 3]), water: 2, soda: 7);
 
         // Only restock water; the bank and the soda count must be untouched.
-        $machine->service(null, ['WATER' => 9]);
+        $machine->service([], ['WATER' => 9]);
 
         self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([25 => 3])));
         self::assertSame(9, $machine->items()->bySelector(self::sel('WATER'))?->count());

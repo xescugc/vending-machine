@@ -84,6 +84,26 @@ final readonly class CoinBundle
         return new self($counts);
     }
 
+    /**
+     * Returns a bundle with the count for one denomination set to an absolute value
+     * (0 removes it); all other denominations are left unchanged.
+     */
+    public function withCount(Coin $coin, int $count): self
+    {
+        if ($count < 0) {
+            throw new InvalidArgumentException(sprintf('Coin count cannot be negative, got %d.', $count));
+        }
+
+        $counts = $this->counts;
+        if ($count === 0) {
+            unset($counts[$coin->value]);
+        } else {
+            $counts[$coin->value] = $count;
+        }
+
+        return new self($counts);
+    }
+
     public function addBundle(self $other): self
     {
         $bundle = $this;
