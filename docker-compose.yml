@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    working_dir: /app
+    volumes:
+      - .:/app
+    # Keep STDIN open and allocate a TTY so the interactive REPL works.
+    stdin_open: true
+    tty: true
