@@ -197,6 +197,24 @@ final class VendingMachineTest extends TestCase
     }
 
     #[Test]
+    public function servicing_is_rejected_when_the_machine_is_not_idle(): void
+    {
+        // A customer has 0.25 inserted; the operator must not service mid-transaction.
+        $machine = $this->machine(CoinBundle::fromCounts([5 => 1]), CoinBundle::fromCounts([25 => 1]), water: 2);
+
+        $report = $machine->service([25 => 10], ['WATER' => 8]);
+
+        self::assertFalse($report->accepted);
+        self::assertSame(ServiceProblem::MachineNotIdle, $report->problem);
+        self::assertSame('0.25', $report->offender); // the inserted amount, for a clear message
+        // Nothing applied — the bank and item count are untouched.
+        self::assertTrue($machine->bank()->equals(CoinBundle::fromCounts([5 => 1])));
+        self::assertSame(2, $machine->items()->bySelector(self::sel('WATER'))?->count());
+        // And the customer's escrow is left intact to be returned or spent.
+        self::assertTrue($machine->insertedAmount()->equals(Money::fromCents(25)));
+    }
+
+    #[Test]
     public function servicing_an_unknown_product_is_rejected_without_mutation(): void
     {
         $machine = $this->machine(CoinBundle::fromCounts([25 => 3]), water: 2);

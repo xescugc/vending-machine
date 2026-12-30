@@ -13,4 +13,5 @@ enum ServiceProblem
     case UnknownProduct;
     case UnacceptedCoin;
     case NegativeCount;
+    case MachineNotIdle;
 }

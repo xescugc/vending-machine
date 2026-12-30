@@ -108,7 +108,8 @@ SERVICE items:WATER=10          # restock water only; coins untouched
 ```
 
 An unknown product or coin, or a bad count, rejects the whole command without changing
-anything.
+anything. Servicing is only allowed when the machine is idle: if a customer has coins
+inserted, the command is refused until those coins are returned or spent.
 
 ### Examples (from the specification)
 

@@ -100,14 +100,20 @@ final class VendingMachine
      * negative count rejects the command with nothing changed — and the aggregate stays safe
      * to call directly: it reports the problem as a value instead of throwing.
      *
-     * The in-flight escrow is intentionally left untouched: an operator restock is
-     * independent of any customer transaction.
+     * Servicing requires the machine to be idle: if a customer has coins in escrow the
+     * command is rejected (MachineNotIdle) with nothing changed, so an operator never
+     * restocks mid-transaction. The escrow itself is left intact to be returned or spent.
      *
      * @param array<int, int>    $coinCounts coin value in cents => absolute count
      * @param array<string, int> $itemCounts selector value => absolute count
      */
     public function service(array $coinCounts, array $itemCounts): ServiceReport
     {
+        $inserted = $this->escrow->total();
+        if (!$inserted->isZero()) {
+            return ServiceReport::rejected(ServiceProblem::MachineNotIdle, $inserted->format());
+        }
+
         foreach ($coinCounts as $value => $count) {
             if (Coin::tryFrom($value) === null) {
                 return ServiceReport::rejected(ServiceProblem::UnacceptedCoin, (string) $value);

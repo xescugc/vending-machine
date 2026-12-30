@@ -58,6 +58,10 @@ final readonly class ServiceMachine
             ServiceProblem::UnknownProduct => sprintf('Unknown product "%s".', $report->offender),
             ServiceProblem::UnacceptedCoin => sprintf('"%s" is not an accepted coin.', $report->offender),
             ServiceProblem::NegativeCount => sprintf('Count for "%s" cannot be negative.', $report->offender),
+            ServiceProblem::MachineNotIdle => sprintf(
+                'Machine is not idle: return the inserted %s before servicing.',
+                $report->offender,
+            ),
         };
     }
 }

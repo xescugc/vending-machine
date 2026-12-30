@@ -92,6 +92,19 @@ final class ConsoleReplTest extends TestCase
     }
 
     #[Test]
+    public function service_is_refused_while_coins_are_inserted(): void
+    {
+        $this->repl->process('0.25');
+
+        $output = $this->repl->process('SERVICE items:SODA=0')->output();
+        self::assertStringContainsString('not idle', $output[0]);
+
+        // The machine becomes serviceable again once the coins are returned.
+        $this->repl->process('RETURN-COIN');
+        self::assertSame(['OK'], $this->repl->process('SERVICE items:SODA=0')->output());
+    }
+
+    #[Test]
     public function service_rejects_an_unknown_product(): void
     {
         $output = $this->repl->process('SERVICE items:COLA=3')->output();

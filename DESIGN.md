@@ -152,9 +152,12 @@ command against the accepted coins and the catalogue and returns a structured `S
 (accepted, or rejected with a reason + offender) — it never throws for bad operator input, so
 it is safe to call from any transport. An unknown product/coin or a negative count rejects the
 whole command atomically — nothing is applied, so a half-applied restock is never persisted.
-The use case only orchestrates and renders the report's reason into a message. An operator
-restock intentionally **leaves any in-flight escrow untouched**: it is independent of a
-customer's transaction.
+The use case only orchestrates and renders the report's reason into a message.
+
+Servicing requires the machine to be **idle**: if a customer has coins in escrow the command
+is rejected (`MachineNotIdle`) with nothing changed and the escrow left intact, so an
+operator never restocks in the middle of a customer's transaction. The customer returns
+(`RETURN-COIN`) or spends their coins first, then servicing proceeds.
 
 ## Rejected alternatives
 
