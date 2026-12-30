@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace VendingMachine\Infrastructure\Console;
 
 use PDO;
+use RuntimeException;
 use VendingMachine\Application\DescribeMachine;
 use VendingMachine\Application\InsertCoin;
 use VendingMachine\Application\ReturnCoins;
@@ -63,6 +64,13 @@ final class MachineFactory
     {
         if ($databasePath === null) {
             return new InMemoryStore();
+        }
+
+        // SQLite will not create the file inside a missing directory, so ensure the parent
+        // exists first; this lets --db point anywhere without a separate mkdir step.
+        $directory = dirname($databasePath);
+        if (!is_dir($directory) && !mkdir($directory, 0o775, true) && !is_dir($directory)) {
+            throw new RuntimeException(sprintf('Could not create database directory "%s".', $directory));
         }
 
         $store = new SqliteStore(new PDO('sqlite:' . $databasePath));

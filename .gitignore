@@ -3,5 +3,6 @@
 /.phpstan.cache/
 /.php-cs-fixer.cache
 *.sqlite
+/data/
 /.idea/
 /.vscode/
