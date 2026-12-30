@@ -32,8 +32,9 @@ final class SpecExamplesTest extends TestCase
             array_map('rtrim', explode("\n", $tester->getDisplay())),
             static fn (string $line): bool => $line !== '',
         ));
-        array_shift($lines); // drop the "Vending machine ready." banner
 
+        // A non-TTY stream (here a memory stream) is non-interactive: no banner, no prompt,
+        // just the bare spec responses. So every line below is real output, nothing to drop.
         return $lines;
     }
 
@@ -60,5 +61,22 @@ final class SpecExamplesTest extends TestCase
     {
         // The second line must never run, so no OUT OF STOCK / SODA appears after it.
         self::assertSame(['INSUFFICIENT FUNDS'], $this->runScript("GET-WATER\nquit\n1, 0.25, 0.25, GET-SODA\n"));
+    }
+
+    #[Test]
+    public function interactive_mode_shows_a_banner_prompt_and_confirmations(): void
+    {
+        $stream = fopen('php://memory', 'r+');
+        self::assertIsResource($stream);
+        fwrite($stream, "1\n");
+        rewind($stream);
+
+        $tester = new CommandTester(new VendingReplCommand($stream, true));
+        $tester->execute([]);
+        $display = $tester->getDisplay();
+
+        self::assertStringContainsString('Vending machine ready.', $display);
+        self::assertStringContainsString('> ', $display);
+        self::assertStringContainsString('inserted 1.00', $display);
     }
 }

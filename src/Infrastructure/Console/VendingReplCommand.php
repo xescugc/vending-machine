@@ -20,8 +20,11 @@ final class VendingReplCommand extends Command
 {
     /**
      * @param resource|null $inputStream defaults to STDIN at run time
+     * @param bool|null     $interactive forces interactive (true) or bare (false) mode;
+     *                                   null (default) auto-detects from whether the input
+     *                                   stream is a terminal
      */
-    public function __construct(private $inputStream = null)
+    public function __construct(private $inputStream = null, private ?bool $interactive = null)
     {
         parent::__construct();
     }
@@ -38,12 +41,28 @@ final class VendingReplCommand extends Command
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $processor = MachineFactory::create($this->databasePath($input));
-
-        $output->writeln('Vending machine ready. Type HELP for commands.');
-
         $stream = $this->inputStream ?? STDIN;
-        while (($line = fgets($stream)) !== false) {
+        $interactive = $this->interactive ?? stream_isatty($stream);
+
+        $processor = MachineFactory::create($this->databasePath($input), $interactive);
+
+        if ($interactive) {
+            $output->writeln('Vending machine ready. Type HELP for commands.');
+        }
+
+        while (true) {
+            if ($interactive) {
+                $output->write('> ');
+            }
+
+            $line = fgets($stream);
+            if ($line === false) {
+                if ($interactive) {
+                    $output->writeln(''); // land the shell prompt cleanly after Ctrl+D
+                }
+                break;
+            }
+
             $result = $processor->process($line);
             foreach ($result->output() as $outputLine) {
                 $output->writeln($outputLine);
