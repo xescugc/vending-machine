@@ -17,10 +17,11 @@ transport (CLI REPL)  ->  application (use cases)  ->  domain  ->  repositories 
 
 - **Domain** is framework-free and holds all the business rules.
 - **Application** exposes one use case per action (`InsertCoin`, `ReturnCoins`,
-  `SelectProduct`, `ServiceMachine`) plus read queries. Each is a thin orchestrator:
-  load → call the domain → save. The cross-entity ones (`SelectProduct`, `ServiceMachine`)
-  run inside a Unit of Work; the single-entity ones (`InsertCoin`, `ReturnCoins`) use a
-  granular repository directly. They hold **no business rules** and return an `ActionResult`.
+  `SelectProduct`, `ServiceMachine`), plus read queries (`DescribeMachine`). Each action use
+  case is a thin orchestrator — load → call the domain → save — holding **no business rules**
+  and returning an `ActionResult`; the cross-entity ones (`SelectProduct`, `ServiceMachine`)
+  run inside a Unit of Work, the single-entity ones (`InsertCoin`, `ReturnCoins`) use a
+  granular repository directly. The read queries only read (returning domain values).
 - **Infrastructure** provides repository adapters (in-memory for the default/tests,
   SQLite for durable persistence) behind domain-owned interfaces.
 - **Transport** is a single REPL (Symfony Console). It is a thin adapter;
@@ -126,8 +127,11 @@ Following an explicit, uniform error model:
 - **Bad input** (an unknown coin, a malformed command) is rejected at the **transport**; the
   domain only ever receives valid values and stays total.
 - A `throw` is reserved for genuinely impossible states (the analogue of a panic). Value
-  objects validating external data use static factory methods returning a result rather than
-  throwing constructors.
+  objects use **static factory methods** (a PHP constructor cannot return a value) and
+  `throw` `InvalidArgumentException` on invalid construction — reachable only as a bug, since
+  inputs are already validated at the transport before they get there. The one factory that
+  parses genuinely external text, `Coin::fromString`, instead **returns `null`**, so malformed
+  input is rejected at the transport rather than reaching the domain.
 - The application returns an **`ActionResult`**: business outcomes ride inside a *successful*
   result as `Output` values (a `Refused` is still "ok"), while a genuine infrastructure
   failure is caught at the use-case boundary as a `PersistenceException` and turned into a
