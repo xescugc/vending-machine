@@ -47,7 +47,13 @@ final class VendingReplCommand extends Command
         $processor = MachineFactory::create($this->databasePath($input), $interactive);
 
         if ($interactive) {
-            $output->writeln('Vending machine ready. Type HELP for commands.');
+            $output->writeln('Vending machine ready.');
+            // Greet with the same help the HELP command prints (commands + live catalogue),
+            // so a new user sees what they can do without having to ask.
+            foreach ($processor->process('help')->output() as $helpLine) {
+                $output->writeln($helpLine);
+            }
+            $output->writeln('');
         }
 
         while (true) {

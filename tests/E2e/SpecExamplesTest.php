@@ -64,6 +64,20 @@ final class SpecExamplesTest extends TestCase
     }
 
     #[Test]
+    public function interactive_mode_shows_the_help_on_open(): void
+    {
+        $stream = fopen('php://memory', 'r+'); // empty input: open, then immediate EOF
+        self::assertIsResource($stream);
+
+        $tester = new CommandTester(new VendingReplCommand($stream, true));
+        $tester->execute([]);
+        $display = $tester->getDisplay();
+
+        self::assertStringContainsString('Commands:', $display);
+        self::assertStringContainsString('Water', $display); // the live catalogue is listed
+    }
+
+    #[Test]
     public function interactive_mode_shows_a_banner_prompt_and_confirmations(): void
     {
         $stream = fopen('php://memory', 'r+');

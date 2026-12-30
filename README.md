@@ -53,8 +53,9 @@ GitHub Actions (`.github/workflows/ci.yml`).
 
 Each line is one or more actions, separated by commas. Input is case-insensitive.
 
-In an interactive terminal the machine prints a `> ` prompt and confirms every action —
-including coin inserts — and shows the running balance while money is held:
+In an interactive terminal the machine greets you with the command list and current
+catalogue, then prints a `> ` prompt and confirms every action — including coin inserts —
+and shows the running balance while money is held:
 
 ```
 > 1, 0.25
