@@ -13,8 +13,9 @@ change-making algorithm, trade-offs, and rejected alternatives — is in
 - **Docker** and **Docker Compose** (the only requirement — PHP, the SQLite extension and
   Composer all live inside the image).
 
-Running natively instead is possible with PHP 8.3+ (`pdo_sqlite`, `mbstring`) and Composer,
-by invoking the same commands the `Makefile` wraps.
+Running natively instead is possible with PHP 8.3+ and Composer (plus the `pdo_sqlite`
+extension if you want the SQLite persistence option), by invoking the same commands the
+`Makefile` wraps.
 
 ## Getting started
 
@@ -58,12 +59,12 @@ catalogue, then prints a `> ` prompt and confirms every action — including coi
 and shows the running balance while money is held:
 
 ```
-> 1, 0.25
+> 1
   inserted 1.00
-  inserted 0.25
-  balance: 1.25
-> GET-SODA
-  vended: SODA
+  balance: 1.00
+> GET-WATER
+  vended: WATER
+  change: 0.25, 0.10
 ```
 
 When input is piped (not a terminal) the output stays bare, so the specification's
@@ -137,7 +138,7 @@ src/
                      VendingMachine aggregate, the change-making strategy, outputs
     Persistence/     the repository ports and the Unit of Work interface
   Application/        one use case per action (InsertCoin, ReturnCoins, SelectProduct,
-                     ServiceMachine) plus read queries, each returning an ActionResult
+                     ServiceMachine), each returning an ActionResult, plus read queries
   Infrastructure/
     Persistence/     repository adapters: in-memory and SQLite, behind the same ports
     Console/         the interactive REPL (Symfony Console)
