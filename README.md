@@ -19,9 +19,12 @@ by invoking the same commands the `Makefile` wraps.
 ## Getting started
 
 ```bash
-make build     # build the image and install dependencies
 make repl      # start the interactive vending machine
 ```
+
+Any target builds the image and installs the Composer dependencies automatically on first
+run, so a fresh clone can go straight to `make repl`, `make test`, or `make check`.
+`make build` is available to do the image build and dependency install up front if you prefer.
 
 By default the machine lives in memory and resets when the process stops. To persist state
 across restarts, point it at a SQLite file (the same ports back both stores, so nothing else

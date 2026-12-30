@@ -13,24 +13,29 @@ build: ## Build the Docker image and install Composer dependencies
 install: ## Install Composer dependencies
 	$(RUN) composer install --no-interaction --prefer-dist
 
-test: ## Run the full test suite
+# Installs dependencies automatically when vendor/ is missing or the manifests change,
+# so the targets below work on a fresh clone without a separate `make install` first.
+vendor/autoload.php: composer.json composer.lock
+	$(RUN) composer install --no-interaction --prefer-dist
+
+test: vendor/autoload.php ## Run the full test suite
 	$(RUN) vendor/bin/phpunit
 
-coverage: ## Run the test suite with a text coverage report (pcov)
+coverage: vendor/autoload.php ## Run the test suite with a text coverage report (pcov)
 	$(RUN) vendor/bin/phpunit --coverage-text
 
-stan: ## Run static analysis (PHPStan, max level)
+stan: vendor/autoload.php ## Run static analysis (PHPStan, max level)
 	$(RUN) vendor/bin/phpstan analyse
 
-cs: ## Fix code style (PHP-CS-Fixer)
+cs: vendor/autoload.php ## Fix code style (PHP-CS-Fixer)
 	$(RUN) vendor/bin/php-cs-fixer fix
 
-cs-check: ## Check code style without modifying files
+cs-check: vendor/autoload.php ## Check code style without modifying files
 	$(RUN) vendor/bin/php-cs-fixer fix --dry-run --diff
 
 check: cs-check stan test ## Run every quality gate (style, static analysis, tests)
 
-repl: ## Start the interactive vending machine REPL
+repl: vendor/autoload.php ## Start the interactive vending machine REPL
 	$(RUN) php bin/vending
 
 shell: ## Open a shell inside the container
