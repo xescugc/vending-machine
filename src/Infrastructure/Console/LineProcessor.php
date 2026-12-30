@@ -32,6 +32,7 @@ final readonly class LineProcessor
         private ServiceMachine $serviceMachine,
         private DescribeMachine $describe,
         private OutputRenderer $renderer,
+        private bool $interactive = false,
     ) {
     }
 
@@ -61,7 +62,7 @@ final readonly class LineProcessor
                 return $this->service($line);
             }
 
-            return $this->actions($line);
+            return $this->interactive ? $this->actionsInteractive($line) : $this->actions($line);
         } catch (PersistenceException $e) {
             return LineResult::line('Error: ' . $e->getMessage());
         } catch (\Throwable $e) {
@@ -96,6 +97,67 @@ final readonly class LineProcessor
         $rendered = $this->renderer->renderOutputs($outputs);
 
         return $rendered === '' ? LineResult::silent() : LineResult::line($rendered);
+    }
+
+    /**
+     * The interactive counterpart to actions(): the same dispatch, but each action is turned
+     * into labelled feedback lines and the line ends with the running balance while money is
+     * held. The bare actions() path is left exactly as the piped/spec contract needs it.
+     */
+    private function actionsInteractive(string $line): LineResult
+    {
+        /** @var list<string> $lines */
+        $lines = [];
+        foreach (explode(',', $line) as $tokenRaw) {
+            $token = trim($tokenRaw);
+            if ($token === '') {
+                continue;
+            }
+
+            $result = $this->dispatch($token);
+            if ($result === null) {
+                return LineResult::line(sprintf('Unknown command: %s', $token));
+            }
+            if (!$result->isOk()) {
+                return LineResult::line('Error: ' . $result->error());
+            }
+
+            foreach ($this->feedback($token, $result->outputs()) as $feedbackLine) {
+                $lines[] = $feedbackLine;
+            }
+        }
+
+        $balance = $this->describe->insertedAmount($this->id);
+        if (!$balance->isZero()) {
+            $lines[] = $this->renderer->balance($balance);
+        }
+
+        return $lines === [] ? LineResult::silent() : LineResult::text($lines);
+    }
+
+    /**
+     * Labelled feedback for one dispatched token. Classified by the same rules dispatch()
+     * uses, so a coin insert (which produces no Output) is still acknowledged.
+     *
+     * @param list<Output> $outputs
+     *
+     * @return list<string>
+     */
+    private function feedback(string $token, array $outputs): array
+    {
+        $low = strtolower($token);
+
+        if ($low === 'return-coin' || $low === 'return coin' || $low === 'return') {
+            return $this->renderer->returned($outputs);
+        }
+
+        if (str_starts_with($low, 'get-') || str_starts_with($low, 'get ')) {
+            return $this->renderer->vended($outputs);
+        }
+
+        $coin = Coin::fromString($token);
+
+        return $coin === null ? [] : [$this->renderer->inserted($coin)];
     }
 
     private function dispatch(string $token): ?ActionResult

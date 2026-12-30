@@ -37,7 +37,7 @@ final class MachineFactory
 {
     private const string MACHINE_ID = 'default';
 
-    public static function create(?string $databasePath = null): LineProcessor
+    public static function create(?string $databasePath = null, bool $interactive = false): LineProcessor
     {
         $id = VendingMachineId::fromString(self::MACHINE_ID);
         $store = self::store($databasePath);
@@ -54,6 +54,7 @@ final class MachineFactory
             new ServiceMachine($machines, $store),
             new DescribeMachine($store, $store),
             new OutputRenderer(),
+            $interactive,
         );
     }
 
