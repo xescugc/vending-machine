@@ -64,4 +64,55 @@ final class OutputRendererTest extends TestCase
         self::assertSame('EXACT CHANGE UNAVAILABLE', $renderer->renderOutputs([new Refused(RefusalReason::ExactChangeUnavailable)]));
         self::assertSame('NO SUCH PRODUCT', $renderer->renderOutputs([new Refused(RefusalReason::UnknownSelector)]));
     }
+
+    #[Test]
+    public function it_acknowledges_an_inserted_coin(): void
+    {
+        self::assertSame('  inserted 1.00', (new OutputRenderer())->inserted(Coin::C100));
+        self::assertSame('  inserted 0.05', (new OutputRenderer())->inserted(Coin::C5));
+    }
+
+    #[Test]
+    public function it_reports_the_running_balance(): void
+    {
+        self::assertSame('  balance: 1.50', (new OutputRenderer())->balance(Money::fromCents(150)));
+    }
+
+    #[Test]
+    public function it_renders_a_vend_with_change_as_labelled_lines(): void
+    {
+        $lines = (new OutputRenderer())->vended([
+            new Dispensed($this->water()),
+            new CoinReturned(Coin::C25),
+            new CoinReturned(Coin::C10),
+        ]);
+
+        self::assertSame(['  vended: WATER', '  change: 0.25, 0.10'], $lines);
+    }
+
+    #[Test]
+    public function it_renders_a_vend_without_change_as_a_single_line(): void
+    {
+        self::assertSame(['  vended: WATER'], (new OutputRenderer())->vended([new Dispensed($this->water())]));
+    }
+
+    #[Test]
+    public function it_renders_a_refused_vend(): void
+    {
+        self::assertSame(['  refused: OUT OF STOCK'], (new OutputRenderer())->vended([new Refused(RefusalReason::OutOfStock)]));
+    }
+
+    #[Test]
+    public function it_renders_returned_coins_as_a_labelled_line(): void
+    {
+        $lines = (new OutputRenderer())->returned([new CoinReturned(Coin::C10), new CoinReturned(Coin::C10)]);
+
+        self::assertSame(['  returned: 0.10, 0.10'], $lines);
+    }
+
+    #[Test]
+    public function it_renders_an_empty_return_as_nothing(): void
+    {
+        self::assertSame(['  returned: nothing'], (new OutputRenderer())->returned([]));
+    }
 }

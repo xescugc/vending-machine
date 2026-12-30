@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace VendingMachine\Infrastructure\Console;
 
+use VendingMachine\Domain\Coin;
 use VendingMachine\Domain\ItemInventory;
 use VendingMachine\Domain\Money;
 use VendingMachine\Domain\Output\CoinReturned;
@@ -85,6 +86,70 @@ final class OutputRenderer
         }
 
         return $lines;
+    }
+
+    /**
+     * Interactive-mode acknowledgement for a single inserted coin, e.g. "  inserted 1.00".
+     */
+    public function inserted(Coin $coin): string
+    {
+        return '  inserted ' . $coin->money()->format();
+    }
+
+    /**
+     * Interactive-mode running-balance line, e.g. "  balance: 1.50".
+     */
+    public function balance(Money $amount): string
+    {
+        return '  balance: ' . $amount->format();
+    }
+
+    /**
+     * Interactive-mode feedback for a product selection: the vended item and any change on
+     * their own labelled lines, or the refusal reason when the sale was refused.
+     *
+     * @param list<Output> $outputs
+     *
+     * @return list<string>
+     */
+    public function vended(array $outputs): array
+    {
+        $lines = [];
+        $change = [];
+        foreach ($outputs as $output) {
+            if ($output instanceof Dispensed) {
+                $lines[] = '  vended: ' . strtoupper($output->product()->name());
+            } elseif ($output instanceof Refused) {
+                $lines[] = '  refused: ' . $this->refusal($output->reason());
+            } elseif ($output instanceof CoinReturned) {
+                $change[] = $output->coin()->money()->format();
+            }
+        }
+
+        if ($change !== []) {
+            $lines[] = '  change: ' . implode(', ', $change);
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Interactive-mode feedback for RETURN-COIN: the coins handed back, or "nothing".
+     *
+     * @param list<Output> $outputs
+     *
+     * @return list<string>
+     */
+    public function returned(array $outputs): array
+    {
+        $coins = [];
+        foreach ($outputs as $output) {
+            if ($output instanceof CoinReturned) {
+                $coins[] = $output->coin()->money()->format();
+            }
+        }
+
+        return ['  returned: ' . ($coins === [] ? 'nothing' : implode(', ', $coins))];
     }
 
     private function tokenFor(Output $output): string
