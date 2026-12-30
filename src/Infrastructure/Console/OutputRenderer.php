@@ -60,7 +60,7 @@ final class OutputRenderer
             '  GET-<PRODUCT>                   buy a product (e.g. GET-WATER)',
             '  RETURN-COIN                     return the inserted coins',
             '  SERVICE coins:0.25=10 items:WATER=5   restock coins and/or items',
-            '  STATUS                          show balance and stock',
+            '  STATUS                          show balance, stock and change',
             '  HELP | ?                        show this help',
             '  QUIT | EXIT                     leave',
             '',
@@ -71,12 +71,13 @@ final class OutputRenderer
 
         foreach ($catalogue->items() as $item) {
             $product = $item->product();
+            // The menu: selector, price and name. Live stock counts belong to STATUS, so
+            // HELP stays a stable reference the customer can read.
             $lines[] = sprintf(
-                '  %-6s %-6s %s (%d in stock)',
+                '  %-6s %-6s %s',
                 $product->selector()->value(),
                 $product->price()->format(),
                 $product->name(),
-                $item->count(),
             );
         }
 

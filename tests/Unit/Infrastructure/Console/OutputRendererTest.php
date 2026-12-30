@@ -120,6 +120,20 @@ final class OutputRendererTest extends TestCase
     }
 
     #[Test]
+    public function the_help_lists_products_with_prices_but_no_stock_counts(): void
+    {
+        $inventory = new ItemInventory(new Item($this->water(), 5));
+
+        $lines = (new OutputRenderer())->help($inventory);
+
+        self::assertContains('Products:', $lines);
+        self::assertContains('  WATER  0.65   Water', $lines);
+        foreach ($lines as $line) {
+            self::assertStringNotContainsString('in stock', $line); // counts live in STATUS
+        }
+    }
+
+    #[Test]
     public function the_status_shows_available_change_and_stored_non_dispensable_coins(): void
     {
         $inventory = new ItemInventory(new Item($this->water(), 5));
