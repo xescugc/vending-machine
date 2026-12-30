@@ -23,8 +23,16 @@ transport (CLI REPL)  ->  application (use cases)  ->  domain  ->  repositories 
   granular repository directly. They hold **no business rules** and return an `ActionResult`.
 - **Infrastructure** provides repository adapters (in-memory for the default/tests,
   SQLite for durable persistence) behind domain-owned interfaces.
-- **Transport** is a single interactive REPL (Symfony Console). It is a thin adapter;
+- **Transport** is a single REPL (Symfony Console). It is a thin adapter;
   HTTP could be added later over the same use cases without touching the core.
+
+The transport is **TTY-aware**. When attached to a terminal it is interactive: a `> `
+prompt, a confirmation after every action (including coin inserts, which produce no domain
+output), and the running balance while money is held. When input is piped (not a terminal)
+it stays bare — no banner, no prompt, just the spec's response tokens — so the
+specification's examples run verbatim and remain the contract the E2e test pins. The two
+renderings share one dispatch path; interactivity is a presentation concern that never
+reaches the application or domain layers (the balance shown is a read via `DescribeMachine`).
 
 ### Rich domain, not an anemic service
 

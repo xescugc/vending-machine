@@ -52,7 +52,21 @@ GitHub Actions (`.github/workflows/ci.yml`).
 ## Using the machine
 
 Each line is one or more actions, separated by commas. Input is case-insensitive.
-The REPL also reads piped input, so the specification's examples run verbatim:
+
+In an interactive terminal the machine prints a `> ` prompt and confirms every action —
+including coin inserts — and shows the running balance while money is held:
+
+```
+> 1, 0.25
+  inserted 1.00
+  inserted 0.25
+  balance: 1.25
+> GET-SODA
+  vended: SODA
+```
+
+When input is piped (not a terminal) the output stays bare, so the specification's
+examples run verbatim:
 
 ```bash
 echo "1, 0.25, 0.25, GET-SODA" | make repl      # -> SODA
