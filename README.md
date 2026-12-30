@@ -70,6 +70,10 @@ echo "1, 0.25, 0.25, GET-SODA" | make repl      # -> SODA
 | `status` | show the inserted balance and current stock |
 | `quit` / `exit` | leave |
 
+You can also leave with `Ctrl+D` (end of input) or `Ctrl+C`. The Compose service runs an
+init process so `Ctrl+C` reaches PHP; nothing is lost either way, since the machine persists
+its state after every action.
+
 ### Products (default catalogue)
 
 | Selector | Product | Price |
