@@ -147,3 +147,7 @@ tests/
   Integration/       adapters, use cases and the REPL against a real in-memory/SQLite store
   E2e/               the REPL driven end to end through the Symfony command
 ```
+
+## License
+
+Released under the [MIT License](LICENSE).
