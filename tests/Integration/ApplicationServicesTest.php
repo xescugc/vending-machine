@@ -64,7 +64,7 @@ final class ApplicationServicesTest extends TestCase
     public function inserting_a_coin_increases_the_balance(): void
     {
         $insert = new InsertCoin($this->store);
-        $describe = new DescribeMachine($this->store, $this->store);
+        $describe = new DescribeMachine($this->store, $this->store, $this->store);
 
         $result = $insert->insert($this->id, Coin::C100);
 
@@ -78,7 +78,7 @@ final class ApplicationServicesTest extends TestCase
     {
         $insert = new InsertCoin($this->store);
         $return = new ReturnCoins($this->store);
-        $describe = new DescribeMachine($this->store, $this->store);
+        $describe = new DescribeMachine($this->store, $this->store, $this->store);
 
         $insert->insert($this->id, Coin::C25);
         $insert->insert($this->id, Coin::C10);

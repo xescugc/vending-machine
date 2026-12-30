@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace VendingMachine\Infrastructure\Console;
 
 use VendingMachine\Domain\Coin;
+use VendingMachine\Domain\CoinBundle;
 use VendingMachine\Domain\ItemInventory;
 use VendingMachine\Domain\Money;
 use VendingMachine\Domain\Output\CoinReturned;
@@ -19,6 +20,18 @@ use VendingMachine\Domain\Output\Refused;
  */
 final class OutputRenderer
 {
+    /**
+     * @param list<Coin> $dispensable coin denominations shown as available change (largest
+     *                                first); the composition root passes the change strategy's
+     *                                own list, so the view never drifts from what the machine
+     *                                actually hands back. Any other coin held in the bank is
+     *                                shown as a stored coin instead. Defaults to the sub-unit
+     *                                coins (the 1.00 is accepted but never dispensed).
+     */
+    public function __construct(private array $dispensable = [Coin::C25, Coin::C10, Coin::C5])
+    {
+    }
+
     /**
      * Renders a run of outputs as a single comma-separated line, e.g. "WATER, 0.25, 0.10".
      * Returns an empty string when there is nothing to show (for example after inserting a
@@ -73,7 +86,7 @@ final class OutputRenderer
     /**
      * @return list<string>
      */
-    public function status(Money $inserted, ItemInventory $catalogue): array
+    public function status(Money $inserted, ItemInventory $catalogue, CoinBundle $bank): array
     {
         $lines = [sprintf('Inserted: %s', $inserted->format())];
         foreach ($catalogue->items() as $item) {
@@ -85,7 +98,38 @@ final class OutputRenderer
             );
         }
 
+        // The coins the machine can actually hand back, largest first. Every dispensable
+        // denomination is listed, including any at zero, so a drained coin stays visible.
+        $lines[] = 'Change available:';
+        foreach ($this->dispensable as $coin) {
+            $lines[] = sprintf('  %-6s %d', $coin->money()->format(), $bank->count($coin));
+        }
+
+        // Coins held but never given as change (e.g. the 1.00) are stored value, shown apart
+        // so they are never mistaken for available change.
+        foreach ($this->storedDenominations() as $coin) {
+            $lines[] = sprintf('Stored %s coins: %d', $coin->money()->format(), $bank->count($coin));
+        }
+
         return $lines;
+    }
+
+    /**
+     * Accepted denominations the strategy does not dispense as change, largest first.
+     *
+     * @return list<Coin>
+     */
+    private function storedDenominations(): array
+    {
+        $dispensableValues = array_map(static fn (Coin $coin): int => $coin->value, $this->dispensable);
+
+        $stored = array_values(array_filter(
+            Coin::cases(),
+            static fn (Coin $coin): bool => !in_array($coin->value, $dispensableValues, true),
+        ));
+        usort($stored, static fn (Coin $a, Coin $b): int => $b->value <=> $a->value);
+
+        return $stored;
     }
 
     /**

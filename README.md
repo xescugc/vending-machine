@@ -82,7 +82,7 @@ echo "1, 0.25, 0.25, GET-SODA" | make repl      # -> SODA
 | `RETURN-COIN` | return the coins inserted so far |
 | `SERVICE coins:… items:…` | operator: set the coin bank and/or item counts |
 | `help` / `?` | list commands and the current catalogue |
-| `status` | show the inserted balance and current stock |
+| `status` | show the inserted balance, item stock and available change (coin bank) |
 | `quit` / `exit` | leave |
 
 You can also leave with `Ctrl+D` (end of input) or `Ctrl+C`. The Compose service runs an

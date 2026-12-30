@@ -14,8 +14,10 @@ use VendingMachine\Application\ReturnCoins;
 use VendingMachine\Application\SelectProduct;
 use VendingMachine\Application\ServiceMachine;
 use VendingMachine\Domain\Change\BoundedChangeStrategy;
+use VendingMachine\Domain\CoinBundle;
 use VendingMachine\Domain\Escrow;
 use VendingMachine\Domain\ItemInventory;
+use VendingMachine\Domain\Persistence\CoinBankRepository;
 use VendingMachine\Domain\Persistence\EscrowRepository;
 use VendingMachine\Domain\Persistence\ItemInventoryRepository;
 use VendingMachine\Domain\Persistence\PersistenceException;
@@ -34,7 +36,7 @@ final class ConsoleReplErrorHandlingTest extends TestCase
     private function processorReadingFrom(Throwable $readFailure): LineProcessor
     {
         // A read side that always fails, injected only into the query path (STATUS).
-        $failingReads = new class ($readFailure) implements ItemInventoryRepository, EscrowRepository {
+        $failingReads = new class ($readFailure) implements ItemInventoryRepository, EscrowRepository, CoinBankRepository {
             public function __construct(private readonly Throwable $error)
             {
             }
@@ -56,6 +58,15 @@ final class ConsoleReplErrorHandlingTest extends TestCase
             public function saveEscrow(VendingMachineId $id, Escrow $escrow): void
             {
             }
+
+            public function getBank(VendingMachineId $id): CoinBundle
+            {
+                throw $this->error;
+            }
+
+            public function saveBank(VendingMachineId $id, CoinBundle $bank): void
+            {
+            }
         };
 
         $store = new InMemoryStore(); // backs the (unexercised) action use cases
@@ -67,7 +78,7 @@ final class ConsoleReplErrorHandlingTest extends TestCase
             new ReturnCoins($store),
             new SelectProduct($machines, $store),
             new ServiceMachine($machines, $store),
-            new DescribeMachine($failingReads, $failingReads),
+            new DescribeMachine($failingReads, $failingReads, $failingReads),
             new OutputRenderer(),
         );
     }

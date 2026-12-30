@@ -21,6 +21,20 @@ final class BoundedChangeStrategyTest extends TestCase
     }
 
     #[Test]
+    public function it_exposes_the_dispensable_denominations_largest_first(): void
+    {
+        self::assertSame([Coin::C25, Coin::C10, Coin::C5], $this->strategy->dispensableDenominations());
+    }
+
+    #[Test]
+    public function the_dispensable_denominations_are_configurable(): void
+    {
+        $strategy = new BoundedChangeStrategy([Coin::C25, Coin::C5]);
+
+        self::assertSame([Coin::C25, Coin::C5], $strategy->dispensableDenominations());
+    }
+
+    #[Test]
     public function no_change_due_returns_an_empty_bundle(): void
     {
         $change = $this->strategy->makeChange(Money::fromCents(0), CoinBundle::fromCounts([25 => 5]));

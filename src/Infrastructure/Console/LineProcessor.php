@@ -56,6 +56,7 @@ final readonly class LineProcessor
                 return LineResult::text($this->renderer->status(
                     $this->describe->insertedAmount($this->id),
                     $this->describe->catalogue($this->id),
+                    $this->describe->coinBank($this->id),
                 ));
             }
             if ($low === 'service' || str_starts_with($low, 'service ')) {

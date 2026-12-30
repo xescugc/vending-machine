@@ -36,6 +36,14 @@ final class BoundedChangeStrategy implements ChangeStrategy
         $this->dispensable = $dispensable ?? [Coin::C25, Coin::C10, Coin::C5];
     }
 
+    /**
+     * @return list<Coin>
+     */
+    public function dispensableDenominations(): array
+    {
+        return $this->dispensable;
+    }
+
     public function makeChange(Money $amount, CoinBundle $available): ?CoinBundle
     {
         $target = $amount->cents();

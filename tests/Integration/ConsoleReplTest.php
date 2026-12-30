@@ -67,6 +67,17 @@ final class ConsoleReplTest extends TestCase
     }
 
     #[Test]
+    public function status_lists_the_coin_bank(): void
+    {
+        $output = $this->repl->process('STATUS')->output();
+
+        self::assertContains('Change available:', $output);
+        self::assertContains('  0.25   20', $output);             // seeded quarters, dispensable
+        self::assertContains('Stored 1.00 coins: 10', $output);   // held but never given as change
+        self::assertNotContains('  1.00   10', $output);          // 1.00 is not listed as change
+    }
+
+    #[Test]
     public function quit_signals_the_loop_to_stop(): void
     {
         self::assertTrue($this->repl->process('quit')->shouldQuit());

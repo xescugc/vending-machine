@@ -44,7 +44,8 @@ final class MachineFactory
 
         self::seedIfEmpty($store, $id);
 
-        $machines = new AssemblingVendingMachineRepository($store, $store, $store, new BoundedChangeStrategy());
+        $changeStrategy = new BoundedChangeStrategy();
+        $machines = new AssemblingVendingMachineRepository($store, $store, $store, $changeStrategy);
 
         return new LineProcessor(
             $id,
@@ -52,8 +53,8 @@ final class MachineFactory
             new ReturnCoins($store),
             new SelectProduct($machines, $store),
             new ServiceMachine($machines, $store),
-            new DescribeMachine($store, $store),
-            new OutputRenderer(),
+            new DescribeMachine($store, $store, $store),
+            new OutputRenderer($changeStrategy->dispensableDenominations()),
             $interactive,
         );
     }

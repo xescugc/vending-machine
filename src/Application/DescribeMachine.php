@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace VendingMachine\Application;
 
+use VendingMachine\Domain\CoinBundle;
 use VendingMachine\Domain\ItemInventory;
 use VendingMachine\Domain\Money;
+use VendingMachine\Domain\Persistence\CoinBankRepository;
 use VendingMachine\Domain\Persistence\EscrowRepository;
 use VendingMachine\Domain\Persistence\ItemInventoryRepository;
 use VendingMachine\Domain\VendingMachineId;
@@ -19,6 +21,7 @@ final readonly class DescribeMachine
     public function __construct(
         private ItemInventoryRepository $items,
         private EscrowRepository $escrow,
+        private CoinBankRepository $coins,
     ) {
     }
 
@@ -30,5 +33,10 @@ final readonly class DescribeMachine
     public function catalogue(VendingMachineId $id): ItemInventory
     {
         return $this->items->getItems($id);
+    }
+
+    public function coinBank(VendingMachineId $id): CoinBundle
+    {
+        return $this->coins->getBank($id);
     }
 }

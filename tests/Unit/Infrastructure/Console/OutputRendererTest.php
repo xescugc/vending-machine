@@ -7,6 +7,9 @@ namespace VendingMachine\Tests\Unit\Infrastructure\Console;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use VendingMachine\Domain\Coin;
+use VendingMachine\Domain\CoinBundle;
+use VendingMachine\Domain\Item;
+use VendingMachine\Domain\ItemInventory;
 use VendingMachine\Domain\Money;
 use VendingMachine\Domain\Output\CoinReturned;
 use VendingMachine\Domain\Output\Dispensed;
@@ -114,5 +117,36 @@ final class OutputRendererTest extends TestCase
     public function it_renders_an_empty_return_as_nothing(): void
     {
         self::assertSame(['  returned: nothing'], (new OutputRenderer())->returned([]));
+    }
+
+    #[Test]
+    public function the_status_shows_available_change_and_stored_non_dispensable_coins(): void
+    {
+        $inventory = new ItemInventory(new Item($this->water(), 5));
+        $bank = CoinBundle::fromCounts([100 => 10, 25 => 20, 10 => 20, 5 => 0]);
+
+        $lines = (new OutputRenderer())->status(Money::fromCents(0), $inventory, $bank);
+
+        self::assertContains('Change available:', $lines);
+        self::assertContains('  0.25   20', $lines);
+        self::assertContains('  0.10   20', $lines);
+        self::assertContains('  0.05   0', $lines); // a drained dispensable coin still shows
+        self::assertContains('Stored 1.00 coins: 10', $lines);
+        // The 1.00 is held but never presented as change.
+        self::assertNotContains('  1.00   10', $lines);
+    }
+
+    #[Test]
+    public function the_status_change_section_follows_the_strategy_dispensable_list(): void
+    {
+        $renderer = new OutputRenderer([Coin::C25, Coin::C5]); // dimes are not dispensable here
+        $inventory = new ItemInventory(new Item($this->water(), 5));
+        $bank = CoinBundle::fromCounts([25 => 4, 10 => 7, 5 => 3]);
+
+        $lines = $renderer->status(Money::fromCents(0), $inventory, $bank);
+
+        self::assertContains('  0.25   4', $lines);
+        self::assertContains('  0.05   3', $lines);
+        self::assertContains('Stored 0.10 coins: 7', $lines); // the 0.10 is now "stored", not change
     }
 }
